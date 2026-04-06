@@ -58,6 +58,11 @@ impl rusqlite::functions::Aggregate<ZstdTrainDictState, Value> for ZstdTrainDict
             state.total_count += 1;
             return Ok(());
         }
+        if k == 0 {
+            // wanted_item_count is 0 -- no reservoir sampling needed
+            state.total_count += 1;
+            return Ok(());
+        }
         state.total_count += 1;
         let j = rand::thread_rng().gen_range(0..i);
         if j < k {

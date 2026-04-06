@@ -950,6 +950,16 @@ fn get_or_train_dict(
             let target_samples = (dict_target_size as f32 * config.train_dict_samples_ratio
                 / avg_sample_bytes as f32) as i64; // use roughly 100x the size of the dictionary as data
 
+            if target_samples == 0 {
+                log::warn!(
+                    "target_samples is 0 for key '{}' (dict_target_size={}, avg_sample_bytes={}), skipping dict training",
+                    dict_choice,
+                    pretty_bytes(dict_target_size),
+                    pretty_bytes(avg_sample_bytes)
+                );
+                return Ok(TrainDictReturn::Skip);
+            }
+
             log::debug!(
                 "Training dict for key {} of max size {}",
                 dict_choice,
