@@ -965,13 +965,26 @@ fn get_or_train_dict(
                 dict_choice,
                 pretty_bytes(dict_target_size)
             );
-            let dict_id = db.query_row(&format!(
-                "select zstd_train_dict_and_save({datacol}, ?, ?, ?) as dictid from {tbl} where {dictcol} is null and ? = ({chooser})", 
+            let dict_id = match db.query_row(&format!(
+                "select zstd_train_dict_and_save({datacol}, ?, ?, ?) as dictid from {tbl} where {dictcol} is null and ? = ({chooser})",
                 datacol=esc_names.data_colname,
                 tbl=esc_names.compressed_tablename,
                 dictcol=esc_names.dict_colname,
                 chooser=config.dict_chooser
-            ), params![dict_target_size, target_samples, dict_choice, dict_choice], |row| row.get("dictid"))?;
+            ), params![dict_target_size, target_samples, dict_choice, dict_choice], |row| row.get("dictid")) {
+                Ok(id) => id,
+                Err(e) => {
+                    log::warn!(
+                        "Dict training failed for key '{}' ({} bytes, {} samples, {} rows): {} — skipping group",
+                        dict_choice,
+                        pretty_bytes(dict_target_size),
+                        target_samples,
+                        todo.count,
+                        e
+                    );
+                    return Ok(TrainDictReturn::Skip);
+                }
+            };
             TrainDictReturn::Done {
                 dict_id,
                 dict_is_new: true,
